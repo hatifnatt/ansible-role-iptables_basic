@@ -1,0 +1,54 @@
+# Configuration for netfilter-persistent
+# Plugins may extend this file or have their own
+
+{% if iptables_basic_env_flush_on_stop is defined and iptables_basic_env_flush_on_stop is number %}
+FLUSH_ON_STOP={{ iptables_basic_env_flush_on_stop }}
+{% else %}
+FLUSH_ON_STOP=0
+{% endif %}
+
+# Set to yes to skip saving rules/sets when netfilter-persistent is called with
+# the save parameter
+{% if iptables_basic_env_iptables_skip_save is defined and iptables_basic_env_iptables_skip_save %}
+IPTABLES_SKIP_SAVE={{ iptables_basic_env_iptables_skip_save | bool | ternary('yes', 'no') }}
+{% else %}
+# IPTABLES_SKIP_SAVE=yes
+{% endif %}
+{% if iptables_basic_env_ip6tables_skip_save is defined and iptables_basic_env_ip6tables_skip_save %}
+IP6TABLES_SKIP_SAVE={{ iptables_basic_env_ip6tables_skip_save | bool | ternary('yes', 'no') }}
+{% else %}
+# IP6TABLES_SKIP_SAVE=yes
+{% endif %}
+{% if iptables_basic_env_ipset_skip_save is defined and iptables_basic_env_ipset_skip_save %}
+IPSET_SKIP_SAVE={{ iptables_basic_env_ipset_skip_save | bool | ternary('yes', 'no') }}
+{% else %}
+# IPSET_SKIP_SAVE=yes
+{% endif %}
+
+
+# Set to yes for not flushing existing ip[6]tables rules when netfilter-persistent
+# is called with the start parameter
+{% if iptables_basic_env_iptables_restore_noflush is defined and iptables_basic_env_iptables_restore_noflush %}
+IPTABLES_RESTORE_NOFLUSH={{ iptables_basic_env_iptables_restore_noflush | bool | ternary('yes', 'no') }}
+{% else %}
+# IPTABLES_RESTORE_NOFLUSH=yes
+{% endif %}
+{% if iptables_basic_env_ip6tables_restore_noflush is defined and iptables_basic_env_ip6tables_restore_noflush %}
+IP6TABLES_RESTORE_NOFLUSH={{ iptables_basic_env_ip6tables_restore_noflush | bool | ternary('yes', 'no') }}
+{% else %}
+# IP6TABLES_RESTORE_NOFLUSH=yes
+{% endif %}
+
+
+# Set to yes to test load the rules before applying them. This avoids loading failure
+# from causing no rules to be loaded in the kernel
+{% if iptables_basic_env_iptables_test_ruleset is defined and iptables_basic_env_iptables_test_ruleset %}
+IPTABLES_TEST_RULESET={{ iptables_basic_env_iptables_test_ruleset | bool | ternary('yes', 'no') }}
+{% else %}
+IPTABLES_TEST_RULESET=yes
+{% endif %}
+{% if iptables_basic_env_ip6tables_test_ruleset is defined and iptables_basic_env_ip6tables_test_ruleset %}
+IP6TABLES_TEST_RULESET={{ iptables_basic_env_ip6tables_test_ruleset | bool | ternary('yes', 'no') }}
+{% else %}
+IP6TABLES_TEST_RULESET=yes
+{% endif %}

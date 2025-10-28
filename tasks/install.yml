@@ -1,0 +1,15 @@
+# Install main packages
+- name: Iptables Basic | Generic | Install main packages
+  ansible.builtin.package:
+    name: "{{ iptables_basic_packages }}"
+    state: present
+  ignore_errors: "{{ ansible_check_mode }}"
+  when: iptables_basic_packages
+
+# Install extra packages
+- name: Iptables Basic | Generic | Install extra packages
+  ansible.builtin.package:
+    name: "{{ openconnect_extra_packages }}"
+    state: present
+  ignore_errors: "{{ ansible_check_mode }}"
+  when: openconnect_extra_packages

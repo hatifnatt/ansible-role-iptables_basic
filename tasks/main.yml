@@ -1,0 +1,77 @@
+---
+
+# Install packages
+- name: Iptables Basic | Include install tasks
+  ansible.builtin.include_tasks: "{{ lookup('ansible.builtin.first_found', params) }}"
+  vars:
+    params:
+      files:
+        - "{{ ansible_distribution | lower }}-{{ ansible_distribution_major_version }}/install.yml"
+        - "{{ ansible_distribution | lower }}/install.yml"
+        - "{{ ansible_os_family | lower }}/install.yml"
+        - "install.yml"
+      paths:
+        - "tasks"
+      # fail if no files found
+      skip: false
+  args:
+    apply:
+      tags:
+        - install
+        - iptables-basic
+        - iptables-basic-install
+  tags:
+    - install
+    - iptables-basic
+    - iptables-basic-install
+
+- name: Iptables Basic | Include OS-specific tasks
+  ansible.builtin.include_tasks: "{{ lookup('ansible.builtin.first_found', params) }}"
+  vars:
+    params:
+      files:
+        - "{{ ansible_distribution | lower }}-{{ ansible_distribution_major_version }}.yml"
+        - "{{ ansible_distribution | lower }}.yml"
+        - "{{ ansible_os_family | lower }}.yml"
+      paths:
+        - "tasks"
+      # do not fail if no files found
+      skip: true
+  args:
+    apply:
+      tags:
+        - os-specific
+        - iptables-basic
+        - iptables-basic-os-specific
+  tags:
+    - os-specific
+    - iptables-basic
+    - iptables-basic-os-specific
+
+# Create config
+- name: Iptables Basic | Include config tasks
+  ansible.builtin.include_tasks: "{{ lookup('ansible.builtin.first_found', params) }}"
+  vars:
+    params:
+      files:
+        - "{{ ansible_distribution | lower }}-{{ ansible_distribution_major_version }}/config.yml"
+        - "{{ ansible_distribution | lower }}/config.yml"
+        - "{{ ansible_os_family | lower }}/config.yml"
+        - "config.yml"
+      paths:
+        - "tasks"
+      # fail if no files found
+      skip: false
+  args:
+    apply:
+      tags:
+        - config
+        - main-config
+        - iptables-basic
+        - iptables-basic-config
+  tags:
+    - config
+    - main-config
+    - iptables-basic
+    - iptables-basic-config
+

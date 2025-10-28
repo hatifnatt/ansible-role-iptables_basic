@@ -1,0 +1,147 @@
+---
+- name: Iptables Basic | Add 'table nat' for nat rules
+  ansible.builtin.set_fact:
+    iptables_basic_nat_rules_v4: "{{ iptables_basic_nat_rules_v4 | map('combine', {'table': 'nat'}) | list }}"
+
+- name: Iptables Basic | Add 'table mangle' for mangle rules
+  ansible.builtin.set_fact:
+    iptables_basic_mangle_rules_v4: "{{ iptables_basic_mangle_rules_v4 | map('combine', {'table': 'mangle'}) | list }}"
+
+- name: Iptables Basic | Merge all IPv4 rules
+  ansible.builtin.set_fact:
+    iptables_basic_filter_rules_v4_all: "{{ iptables_basic_filter_rules_v4_head
+      + iptables_basic_filter_rules_v4
+      + iptables_basic_filter_rules_v4_tail
+      + iptables_basic_nat_rules_v4
+      + iptables_basic_mangle_rules_v4 }}"
+
+- name: Iptables Basic | Prepend IPv4 flush rules
+  ansible.builtin.set_fact:
+    iptables_basic_filter_rules_v4_all: "{{ iptables_basic_flush_rules_v4 + iptables_basic_filter_rules_v4_all }}"
+  when:
+    - iptables_basic_flush_v4 | bool
+
+- name: Iptables Basic | Print iptables_basic_filter_rules_v4_all
+  ansible.builtin.debug:
+    var: iptables_basic_filter_rules_v4_all
+  when:
+    - iptables_basic_debug | bool
+
+- name: Iptables Basic | Apply IPv4 filer rules to runtime
+  ansible.builtin.iptables:
+    # ip_version: "{{ rule.ip_version | default(omit) }}"
+    state: "{{ rule_state }}"
+    table: "{{ rule.table | default(omit) }}"
+    action: "{{ rule.action | default(omit) }}"
+    rule_num: "{{ rule.rule_num | default(omit) }}"
+    chain: "{{ rule.chain | default(omit) }}"
+    chain_management: "{{ rule.chain_management | default(omit) }}"
+    ctstate: "{{ rule.ctstate | default(omit) }}"
+    protocol: "{{ rule.protocol | default(omit) }}"
+    # source
+    source: "{{ rule.source | default(omit) }}"
+    source_port: "{{ rule.source_port | default(omit) }}"
+    src_range: "{{ rule.src_range | default(omit) }}"
+    # destination
+    destination: "{{ rule.destination | default(omit) }}"
+    destination_port: "{{ rule.destination_port | default(omit) }}"
+    destination_ports: "{{ rule.destination_ports | default(omit) }}"
+    dst_range: "{{ rule.dst_range | default(omit) }}"
+    # interface
+    in_interface: "{{ rule.in_interface | default(omit) }}"
+    out_interface: "{{ rule.out_interface | default(omit) }}"
+    fragment: "{{ rule.fragment | default(omit) }}"
+    gateway: "{{ rule.gateway | default(omit) }}"
+    limit: "{{ rule.limit | default(omit) }}"
+    limit_burst: "{{ rule.limit_burst | default(omit) }}"
+    log_prefix: "{{ rule.log_prefix | default(omit) }}"
+    log_level: "{{ rule.log_level | default(omit) }}"
+    match: "{{ rule.match | default(omit) }}"
+    policy: "{{ rule.policy | default(omit) }}"
+    reject_with: "{{ rule.reject_with | default(omit) }}"
+    set_counters: "{{ rule.set_counters | default(omit) }}"
+    set_dscp_mark: "{{ rule.set_dscp_mark | default(omit) }}"
+    set_dscp_mark_class: "{{ rule.set_dscp_mark_class | default(omit) }}"
+    syn: "{{ rule.syn | default(omit) }}"
+    tcp_flags: "{{ rule.tcp_flags | default(omit) }}"
+    to_destination: "{{ rule.to_destination | default(omit) }}"
+    to_ports: "{{ rule.to_ports | default(omit) }}"
+    to_source: "{{ rule.to_source | default(omit) }}"
+    gid_owner: "{{ rule.gid_owner | default(omit) }}"
+    uid_owner: "{{ rule.uid_owner | default(omit) }}"
+    flush: "{{ rule.flush | default(omit) }}"
+    goto: "{{ rule.goto | default(omit) }}"
+    jump: "{{ rule.jump | default(omit) }}"
+    comment: "{{ rule_comment }}"
+  loop: "{{ iptables_basic_filter_rules_v4_all }}"
+  loop_control:
+    loop_var: rule
+  vars:
+    rule_state: "{{ rule.state | default('present') }}"
+    rule_comment: "{{ rule.comment if 'ansible' in rule.get('comment', '') else 'ansible: ' ~ rule.get('comment', '') }}"
+  tags:
+    - runtime
+
+- name: Iptables Basic | Set chain default policies for IPv4 filter table
+  ansible.builtin.iptables:
+    table: filter
+    chain: "{{ item.chain }}"
+    policy: "{{ item.policy }}"
+  loop: "{{ iptables_basic_filter_policies_v4 }}"
+  tags:
+    - runtime
+
+- name: Iptables Basic | Set chain default policies for IPv4 nat table
+  ansible.builtin.iptables:
+    table: nat
+    chain: "{{ item.chain }}"
+    policy: "{{ item.policy }}"
+  loop: "{{ iptables_basic_nat_policies_v4 }}"
+  tags:
+    - runtime
+
+- name: Iptables Basic | Set chain default policies for IPv4 mangle table
+  ansible.builtin.iptables:
+    table: mangle
+    chain: "{{ item.chain }}"
+    policy: "{{ item.policy }}"
+  loop: "{{ iptables_basic_mangle_policies_v4 }}"
+  tags:
+    - runtime
+
+- name: Iptables Basic | Generate persistent iptables config
+  ansible.builtin.template:
+    src: "{{ iptables_basic_rules_v4_file_template }}"
+    dest: "{{ iptables_basic_rules_v4_file }}"
+    owner: root
+    group: root
+    mode: "0640"
+    backup: "{{ iptables_basic_rules_v4_file_backup | bool }}"
+
+- name: Iptables Basic | Find old persistent iptables config backups
+  ansible.builtin.find:
+    paths: "{{ iptables_basic_rules_v4_file | dirname }}"
+    patterns: "{{ iptables_basic_rules_v4_file | basename }}.*"
+    file_type: file
+    recurse: false
+  changed_when: false
+  register: iptables_basic_rules_v4_file_backups
+
+- name: Iptables Basic | Print iptables_basic_rules_v4_file_backups
+  ansible.builtin.debug:
+    var: (iptables_basic_rules_v4_file_backups.files | sort(attribute='mtime'))
+  when:
+    - iptables_basic_debug | bool
+
+- name: Iptables Basic | Delete old backups, keeping 5 most recent
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ (iptables_basic_rules_v4_file_backups.files | sort(attribute='mtime'))[:-5] }}" # Select all but the N most recent
+  when: iptables_basic_rules_v4_file_backups.files | length > 5 # Only delete if there are more than N backups
+
+- name: Iptables Basic | Manage system service
+  ansible.builtin.service:
+    name: "{{ iptables_basic_persistent_service_name }}"
+    # state: "{{ iptables_basic_persistent_service_state }}"
+    enabled: "{{ iptables_basic_persistent_service_enabled | bool }}"

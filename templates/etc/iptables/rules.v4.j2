@@ -1,0 +1,208 @@
+# Managed by Ansible - DO NOT EDIT MANUALLY
+{% macro render_rule(rule, table='filter') -%}
+{% set action = rule.action | default('append') | lower -%}
+{% set chain = rule.chain -%}
+{% set jump = rule.jump -%}
+
+{%- if action == 'append' -%}
+-A {{ rule.chain }}
+{%- elif action == 'insert' -%}
+-I {{ rule.chain }} {% if rule.rule_num is defined %} {{ rule.rule_num }}{% endif %}
+{%- endif -%}
+
+{#- General matches -#}
+{%- if rule.protocol is defined and rule.protocol %} -p {{ rule.protocol }}{% endif -%}
+{#- ICMP type when protocol is icmp -#}
+{%- if rule.icmp_type is defined and rule.icmp_type and rule.protocol == 'icmp' %} --icmp-type {{ rule.icmp_type }}{% endif -%}
+{%- if rule.source is defined and rule.source %} -s {{ rule.source }}{% endif -%}
+{%- if rule.src_range is defined and rule.src_range %} -m iprange --src-range {{ rule.src_range }}{% endif -%}
+{%- if rule.destination is defined and rule.destination %} -d {{ rule.destination }}{% endif -%}
+{%- if rule.dst_range is defined and rule.dst_range %} -m iprange --dst-range {{ rule.dst_range }}{% endif -%}
+{%- if rule.in_interface is defined and rule.in_interface %} -i {{ rule.in_interface }}{% endif -%}
+{%- if rule.out_interface is defined and rule.out_interface %} -o {{ rule.out_interface }}{% endif -%}
+
+{#- Ports -#}
+{%- if rule.source_port is defined and rule.source_port %} --sport {{ rule.source_port }}{% endif -%}
+{%- if rule.destination_port is defined and rule.destination_port %} --dport {{ rule.destination_port }}{% endif -%}
+{#- source_ports not supprted by ansible.builtin.iptables -#}
+{#- {%- if rule.source_ports is defined
+    and rule.source_ports
+    and rule.source_ports is iterable
+    and rule.source_ports is not string %} --sports {{ rule.source_ports | join(',') }}{% endif -%} -#}
+{%- if rule.destination_ports is defined
+    and rule.destination_ports
+    and rule.destination_ports is iterable
+    and rule.destination_ports is not string %} -m multiport --dports {{ rule.destination_ports | join(',') }}{% endif -%}
+
+{#- Conntrack state -#}
+{%- if rule.ctstate is defined and rule.ctstate -%}
+    {%- if rule.ctstate is string %} -m conntrack --ctstate {{ rule.ctstate }}
+    {%- elif rule.ctstate is iterable and rule.ctstate is not string %} -m conntrack --ctstate {{ rule.ctstate | join(',') }}
+    {%- endif -%}
+{%- endif -%}
+
+{#- TCP flags -#}
+{%- if rule.tcp_flags is defined and rule.tcp_flags -%}
+    {%- set flags = rule.tcp_flags -%}
+    {%- if flags is mapping -%}
+        {%- set mask = flags.mask | default('') -%}
+        {%- set set_flags = flags.set | default('') -%}
+        {%- if mask and set_flags %} -m tcp --tcp-flags {{ mask }} {{ set_flags }}{% endif -%}
+    {%- elif flags is string and ' ' in flags -%}
+        {%- set parts = flags.split(' ', 1) %} -m tcp --tcp-flags {{ parts[0] }} {{ parts[1] }}{% endif -%}
+{%- endif -%}
+
+{#- SYN -#}
+{%- if rule.syn is defined and rule.syn and rule.syn != 'ignore' -%}
+    {%- if rule.syn == 'match' %} -m tcp --syn{% elif rule.syn == 'negate' %} -m tcp ! --syn{% endif -%}
+{%- endif -%}
+
+{#- Match extensions -#}
+{%- if rule.match is defined and rule.match -%}
+    {%- if rule.match is string %} -m {{ rule.match }}
+    {%- elif rule.match is iterable and rule.match is not string -%}
+        {%- for m in rule.match %} -m {{ m }} {% endfor -%}
+    {%- endif -%}
+{%- endif -%}
+
+{#- Owner -#}
+{#- uid_owner, gid_owner can be 0 thats why checking that value is not -#}
+{%- if (rule.uid_owner is defined and rule.uid_owner != '') or (rule.gid_owner is defined and rule.gid_owner != '') %} -m owner
+    {%- if rule.uid_owner is defined and rule.uid_owner != '' %} --uid-owner {{ rule.uid_owner }}{% endif -%}
+    {%- if rule.gid_owner is defined and rule.gid_owner != '' %} --gid-owner {{ rule.gid_owner }}{% endif -%}
+{%- endif -%}
+
+{#- Limit -#}
+{%- if rule.limit is defined and rule.limit or rule.limit_burst is defined and rule.limit_burst %} -m limit
+    {%- if rule.limit is defined and rule.limit %} --limit {{ rule.limit }}{% endif -%}
+    {%- if rule.limit_burst is defined and rule.limit_burst %} --limit-burst {{ rule.limit_burst }}{% endif -%}
+{%- endif -%}
+
+{#- Fragment -#}
+{%- if rule.fragment | default(false) | bool %} -f{% endif -%}
+
+{#- Gateway -#}
+{%- if rule.gateway is defined and rule.gateway %} -m gateway --gateway {{ rule.gateway }}{% endif -%}
+
+{#- LOG options -#}
+{%- if jump == 'LOG' -%}
+    {%- if rule.log_prefix is defined and rule.log_prefix %} --log-prefix "{{ rule.log_prefix }}"{% endif -%}
+    {%- if rule.log_level is defined and rule.log_level %} --log-level {{ rule.log_level }}{% endif -%}
+{%- endif -%}
+
+{#- REJECT options -#}
+{%- if jump == 'REJECT' and rule.reject_with is defined and rule.reject_with %} --reject-with {{ rule.reject_with }}{% endif -%}
+
+{#- NAT targets -#}
+{%- if table == 'nat' and jump in ['SNAT', 'DNAT', 'REDIRECT'] -%}
+    {%- if rule.to_source is defined and rule.to_source %} --to-source {{ rule.to_source }}{% endif -%}
+    {%- if rule.to_destination is defined and rule.to_destination %} --to-destination {{ rule.to_destination }}{% endif -%}
+    {%- if rule.to_ports is defined and rule.to_ports %} --to-ports {{ rule.to_ports }}{% endif -%}
+{%- endif -%}
+{#- MASQUERADE to-ports only valid for tcp and udp -#}
+{%- if table == 'nat' and jump == 'MASQUERADE' -%}
+    {%- if rule.to_ports is defined and rule.to_ports and rule.protocol in ['tcp', 'udp'] %} --to-ports {{ rule.to_ports }}{% endif -%}
+{%- endif -%}
+
+{#- Jump or Goto -#}
+{%- if rule.goto is defined and rule.goto %} -g {{ rule.goto }}
+{#- or DSCP
+    According ansible docs: If the parameter is set, jump is set to DSCP -#}
+{%- elif rule.set_dscp_mark is defined and rule.set_dscp_mark
+    or rule.set_dscp_mark_class is defined and rule.set_dscp_mark_class %} -j DSCP
+    {%- if rule.set_dscp_mark is defined and rule.set_dscp_mark %} --set-dscp {{ rule.set_dscp_mark }}{% endif -%}
+    {%- if rule.set_dscp_mark_class is defined and rule.set_dscp_mark_class %} --set-dscp-class {{ rule.set_dscp_mark_class }}{% endif -%}
+{% else %} -j {{ jump }}{% endif -%}
+
+{#- Comment -#}
+{#- If no comment is provided add simple ansible_managed comment to mark that rule is managed by ansible -#}
+{%- set comment = rule.comment | default('ansible_managed') -%}
+{%- if 'ansible' not in comment %} -m comment --comment "ansible: {{ comment }}"
+{%- else %} -m comment --comment "{{ comment }}"
+{%- endif -%}
+{% endmacro %}
+
+{% if iptables_basic_filter_rules_v4_all is defined and iptables_basic_filter_rules_v4_all -%}
+# === TABLE: filter ===
+*filter
+{% if iptables_basic_filter_policies_v4 is defined and iptables_basic_filter_policies_v4 %}
+{% for policy in iptables_basic_filter_policies_v4 %}
+:{{ policy.chain }} {{ policy.policy }} [0:0]
+{% endfor %}
+{% endif %}
+
+{% for rule in iptables_basic_filter_rules_v4_all %}
+{% if rule.table | default('filter') == 'filter' and rule.state | default('present') == 'present' and not rule.flush | default(false) %}
+{{ render_rule(rule, 'filter') }}
+{% endif -%}
+{% endfor %}
+COMMIT
+{% endif %}
+
+{% if iptables_basic_nat_rules_v4 is defined and iptables_basic_nat_rules_v4 -%}
+# === TABLE: nat ===
+*nat
+{% if iptables_basic_nat_policies_v4 is defined and iptables_basic_nat_policies_v4 %}
+{% for policy in iptables_basic_nat_policies_v4 %}
+:{{ policy.chain }} {{ policy.policy }} [0:0]
+{% endfor %}
+{% endif %}
+
+{% for rule in iptables_basic_nat_rules_v4 %}
+{% if rule.table | default('') == 'nat' and rule.state | default('present') == 'present' and not rule.flush | default(false) %}
+{{ render_rule(rule, 'nat') }}
+{% endif %}
+{% endfor %}
+COMMIT
+{% endif %}
+
+{% if iptables_basic_mangle_rules_v4 is defined and iptables_basic_mangle_rules_v4 %}
+# === TABLE: mangle ===
+*mangle
+{% if iptables_basic_mangle_policies_v4 is defined and iptables_basic_mangle_policies_v4 %}
+{% for policy in iptables_basic_mangle_policies_v4 %}
+:{{ policy.chain }} {{ policy.policy }} [0:0]
+{% endfor %}
+{% endif %}
+
+{% for rule in iptables_basic_mangle_rules_v4 %}
+{% if rule.table | default('') == 'mangle' and rule.state | default('present') == 'present' and not rule.flush | default(false) %}
+{{ render_rule(rule, 'mangle') }}
+{% endif %}
+{% endfor %}
+COMMIT
+{% endif %}
+
+{% if iptables_basic_raw_rules_v4 is defined and iptables_basic_raw_rules_v4 %}
+# === TABLE: raw ===
+*raw
+{% if iptables_basic_raw_policies_v4 is defined and iptables_basic_raw_policies_v4 %}
+{% for policy in iptables_basic_raw_policies_v4 %}
+:{{ policy.chain }} {{ policy.policy }} [0:0]
+{% endfor %}
+{% endif %}
+
+{% for rule in iptables_basic_raw_rules_v4 %}
+{% if rule.table | default('') == 'raw' and rule.state | default('present') == 'present' and not rule.flush | default(false) %}
+{{ render_rule(rule, 'raw') }}
+{% endif %}
+{% endfor %}
+COMMIT
+{% endif %}
+
+{% if iptables_basic_security_rules_v4 is defined and iptables_basic_security_rules_v4 %}
+# === TABLE: security ===
+*security
+{% if iptables_basic_security_policies_v4 is defined and iptables_basic_security_policies_v4 %}
+{% for policy in iptables_basic_security_policies_v4 %}
+:{{ policy.chain }} {{ policy.policy }} [0:0]
+{% endfor %}
+{% endif %}
+
+{% for rule in iptables_basic_security_rules_v4 %}
+{% if rule.table | default('') == 'security' and rule.state | default('present') == 'present' and not rule.flush | default(false) %}
+{{ render_rule(rule, 'security') }}
+{% endif %}
+{% endfor %}
+COMMIT
+{% endif %}

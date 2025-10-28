@@ -1,0 +1,109 @@
+---
+
+iptables_basic_packages:
+  - iptables
+  - iptables-persistent
+
+iptables_basic_extra_packages: []
+
+iptables_basic_debug: false
+
+iptables_basic_persistent_service_name: iptables
+# iptables_basic_persistent_service_state: started
+iptables_basic_persistent_service_enabled: true
+
+iptables_basic_rules_v4_file: /etc/iptables/rules.v4
+iptables_basic_rules_v4_file_template: etc/iptables/rules.v4.j2
+iptables_basic_rules_v4_file_backup: true
+
+# parameters for Debian /etc/default/netfilter-persistent
+iptables_basic_default_template: etc/default/netfilter-persistent.j2
+iptables_basic_default_file: /etc/default/netfilter-persistent
+iptables_basic_env_flush_on_stop: 0
+# Set to true to skip saving rules/sets when netfilter-persistent is called with
+# the save parameter
+iptables_basic_env_iptables_skip_save: true
+iptables_basic_env_ip6tables_skip_save: true
+iptables_basic_env_ipset_skip_save: true
+# Set to true for not flushing existing ip[6]tables rules when netfilter-persistent
+# is called with the start parameter
+iptables_basic_env_iptables_restore_noflush: true
+iptables_basic_env_ip6tables_restore_noflush: true
+# Set to true to test load the rules before applying them. This avoids loading failure
+# from causing no rules to be loaded in the kernel
+iptables_basic_env_iptables_test_ruleset: true
+iptables_basic_env_ip6tables_test_ruleset: true
+
+# do not flush any rules by default only add new ones
+iptables_basic_flush_v4: false
+
+iptables_basic_flush_rules_v4:
+  - flush: true
+    table: filter
+  - flush: true
+    table: nat
+  - flush: true
+    table: mangle
+
+iptables_basic_filter_rules_v4_head:
+  - chain: INPUT
+    ctstate:
+      - ESTABLISHED
+      - RELATED
+    jump: ACCEPT
+  - chain: INPUT
+    in_interface: lo
+    jump: ACCEPT
+    comment: Accept traffic on loopback interface
+  - chain: INPUT
+    protocol: icmp
+    icmp_type: echo-request
+    jump: ACCEPT
+    comment: Allow icmp ping in
+  - chain: OUTPUT
+    protocol: icmp
+    icmp_type: echo-reply
+    jump: ACCEPT
+    comment: Allow icmp ping out
+  # Allow SSH to prevent self lock up
+  - chain: INPUT
+    protocol: tcp
+    destination_port: 22
+    jump: ACCEPT
+    comment: Allow SSH
+
+iptables_basic_filter_rules_v4: []
+iptables_basic_filter_rules_v4_tail: []
+
+iptables_basic_nat_rules_v4: []
+iptables_basic_mangle_rules_v4: []
+
+iptables_basic_filter_policies_v4:
+  - chain: INPUT
+    policy: ACCEPT
+  - chain: FORWARD
+    policy: ACCEPT
+  - chain: OUTPUT
+    policy: ACCEPT
+
+iptables_basic_nat_policies_v4:
+  - chain: PREROUTING
+    policy: ACCEPT
+  - chain: INPUT
+    policy: ACCEPT
+  - chain: OUTPUT
+    policy: ACCEPT
+  - chain: POSTROUTING
+    policy: ACCEPT
+
+iptables_basic_mangle_policies_v4:
+  - chain: PREROUTING
+    policy: ACCEPT
+  - chain: INPUT
+    policy: ACCEPT
+  - chain: FORWARD
+    policy: ACCEPT
+  - chain: OUTPUT
+    policy: ACCEPT
+  - chain: POSTROUTING
+    policy: ACCEPT

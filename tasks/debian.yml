@@ -1,0 +1,9 @@
+---
+# Create default file /etc/default/netfilter-persistent
+- name: Iptables Basic | Update Debian default file
+  ansible.builtin.template:
+    src: "{{ iptables_basic_default_template }}"
+    dest: "{{ iptables_basic_default_file }}"
+    owner: root
+    group: root
+    mode: "0644"

@@ -1,0 +1,16 @@
+---
+# Install main packages
+- name: Iptables Basic | Debian | Install main packages
+  ansible.builtin.apt:
+    name: "{{ iptables_basic_packages }}"
+    state: present
+  ignore_errors: "{{ ansible_check_mode }}"
+  when: iptables_basic_packages
+
+# Install extra packages
+- name: Iptables Basic | Debian | Install extra packages
+  ansible.builtin.apt:
+    name: "{{ iptables_basic_extra_packages }}"
+    state: present
+  ignore_errors: "{{ ansible_check_mode }}"
+  when: iptables_basic_extra_packages
